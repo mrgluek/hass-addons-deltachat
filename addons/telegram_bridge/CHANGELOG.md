@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.39.0
+
+### Added
+- **`/filterbot` keeps chosen bots out of Telegram**: a link-preview bot in a bridged group answered every link, and the bridge relayed its card to Telegram, which already shows its own preview. `/filterbot <name, e-mail or fingerprint>`, or a contact card sent with the caption `/filterbot` (like `/subadminadd`), saves the bot's key fingerprint; its messages are then no longer relayed, and its attachments are not even downloaded. Matching is by fingerprint, so a renamed bot or a new address is still recognised. `/filterbotdel` removes an entry, and `/filters` (Delta Chat and Telegram) lists the filtered bots. Owner only.
+- Load: nothing is checked while the list is empty; otherwise one encryption-info lookup per sender per 10 minutes (1 minute for a sender without a key), not one per message.
+
 ## 2.38.1
 
 ### Fixed
