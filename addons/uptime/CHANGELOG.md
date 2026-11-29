@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.0.9
+
+### Fixed
+- **Hang of 2026-11-29 (de2).** After a hypervisor stall of the host (kernel soft lockup, about 01:46-01:52 UTC) the Delta Chat core stopped answering. The status page kept answering, but the scheduler loop (checks, summary, audits) and the Delta Chat event handling stopped for 10 hours with nothing in the log, and Docker did not restart a process that had not exited. `deltachat2` waits for an answer without a timeout, and the 30-second audit made such calls inside the scheduler loop.
+
+### Added
+- Watchdog (`watchdog.py`). Three heartbeats: the scheduler loop (every pass, at most 5 s apart), the 30-second audit (every finished pass) and a small thread that asks the core a cheap question (`get_all_account_ids`) once a minute. When one is silent for `UPTIME_WATCHDOG_SECONDS` (default 900, `0` turns it off), the bot writes the stacks of all threads to the log and exits with code 70, and `restart: unless-stopped` starts it again. It starts at the beginning of `on_init`, so a core that hangs during startup is caught too (a core start that takes longer than the limit, e.g. a very long database migration, would be restarted in a loop: raise the limit). `docker kill -s USR1 <container>` dumps the stacks on demand, also with the watchdog off.
+- The 30-second audit (partial-outage notices, status app push, realtime tick, incident sync) runs as its own task with a deadline (`UPTIME_AUDIT_TIMEOUT_SECONDS`, default 120, `0` = no deadline; a bad value falls back to 120) instead of being awaited inside the scheduler loop. A pass that times out is abandoned and logged; the worker thread of the stuck call stays blocked, so the next attempts wait 60, 120, ... up to 600 s, and a pass never starts while the previous one runs. A stuck call pins one worker of `rpc_executor` (10 workers) per attempt; when all are stuck only the pool queue grows, a few bytes per interval, not threads. While passes keep timing out the "audit" heartbeat ages and the watchdog ends the process with a stack dump that shows the hanging call.
+- `docker-compose.yml` passes `UPTIME_WATCHDOG_SECONDS` and `UPTIME_AUDIT_TIMEOUT_SECONDS` to the container (defaults 900 and 120), so `.env` can change or disable them without editing the compose file. Documented in the README.
+
+### Changed
+- Incident open/close sync (database only) runs first in the audit pass, so a stuck RPC call in the status app push no longer holds it back.
+- The "previous audit still running" warning now shows how long the pass has been running.
+
+### Load
+- Per scheduler pass: one lock and one dictionary write. Watchdog thread: one check every 15 s over three heartbeats. Probe: one `get_all_account_ids` per minute (1,440 a day), on its own thread, not through `rpc_executor`. The audit does the same work every 30 s as before; no new database connection, config read, RPC or network call per item.
+- Simulation with the real `deltachat2` transport against a core that reads and never answers (real `_AuditRunner`, `rpc_executor`, watchdog and probe, time sped up 1000x): over 6 hours of bot time the thread count stayed between 4 and 13 (maximum 13), and over 48 hours the maximum was still 13; CPU 0.16 s for the 6 hours. The 10 workers of `rpc_executor` are the ceiling; with a dead core the process exits after 900-915 s anyway.
+- Pause margin: on de2 (log of 2026-11-28 00:00 to 2026-11-29 01:45, 1,549 summary lines) 1,542 intervals were 60 s and the longest was 69 s. The 900 s limit is 13 times that.
+- Log: a dump of about 50 threads is 50-100 KB; even a restart every 15 minutes is about 8 MB a day against the Docker limit of 3 x 10 MB.
+- After deploy CPU on de2 and ru is checked 1 hour and 24 hours later against the baseline.
+
 ## 3.0.8
 
 ### Security
