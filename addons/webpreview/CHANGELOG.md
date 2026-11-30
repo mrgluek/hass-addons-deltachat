@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.33.1
+
+### Fixed
+- **`docker compose up` failed on Docker Compose v5.7.0** with `can't set distinct values on 'pids_limit' and 'deploy.resources.limits.pids'`. The PID limit is now set once, as `deploy.resources.limits.pids: 1024` (same value, same effect). No bot code changed.
+
+### Added
+- CI runs `docker compose config -q` on `docker-compose.yml`, so an invalid compose file fails the pull request.
+
 ## 2.33.0
 
 Security and load release: all 15 findings of the 2026-11-30 audit of 2.32.6.
