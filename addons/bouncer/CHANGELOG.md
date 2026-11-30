@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.58.1
+
+### Changed (data is deleted)
+- **Stored posts of groups that are not mirrored are deleted once on upgrade, and this cannot be undone.** Since 2.58.0 a group in the catalog is mirrored to the web only when the admin turns it on, and nothing is read from it before that; the posts stored earlier for groups with mirroring off were kept, unused. On the first start of 2.58.1 the bot deletes them: the posts of every catalog entry that is a group (`is_group = 1`) with web mirroring off (`web_enabled = 0`), and their media files on disk (a file only when no remaining post uses it). RSS and ActivityPub items are built from these posts, so they disappear with them; nothing is sent to followers (no ActivityPub Delete, as with the existing post cleanup). Not touched: groups with mirroring on, broadcast channels (whatever their setting), the catalog entries, members and settings. It runs after the group marking of 2.58.0 has finished (`group_mirror_audit_done_v2`) and is recorded in `config` as `group_mirror_purge_done_v1` only after it completed; if it is interrupted it finishes on the next start, and it never runs again afterwards. Load: one count query, then per 500 posts 1 select, 1 delete and 1 file-reference check on the one writer connection, in a background thread.
+
 ## 2.58.0
 
 Fixes from the security and load audit of v2.57.2. No new commands; some commands got limits (see "Changed behaviour").
