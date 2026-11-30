@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.33.4
+
+### Changed
+- **Lower peak memory per image job, so `WEB_JOB_SLOTS=8` fits in the 2 GB container.** The largest image the bot decodes is now `MAX_IMAGE_PIXELS` (default 20 MP, allowed 4 MP-100 MP; invalid value = default, out of range = clamped). Since 2.33.0 it was a fixed 40 MP, with no memory budget behind it: one 40 MP RGBA image took about 510 MB of RSS (measured), so 8 slots could not fit. At 20 MP the same job takes about 190 MB. PNG, WebP, GIF and BMP between 20 and 40 MP no longer get a preview.
+- **JPEGs over the limit are decoded at 1/2, 1/4 or 1/8 size** (`Image.draft`), so 24-50 MP camera photos still get a preview. The size is checked again after `draft()`; a JPEG that is still over the limit (or whose header says over 200 MP) is refused. The preview text still shows the real dimensions.
+- Resizing no longer makes a full-size copy of the image first (still image and each animation frame). Pillow's `LANCZOS` on RGBA makes one more full-size copy, so the peak is now about 2 x width x height x 4 bytes instead of 3 x.
+- Pillow's own limit follows the setting but is kept above half of the 200 MP JPEG header cap: Pillow raises at `Image.open()` above 2x its limit, which would refuse a 48 MP JPEG before `draft()` can run. `_open_image` is the only `Image.open` in the bot; its explicit pixel check is what refuses an image.
+
+- **Animations are bounded too** (GIF, animated WebP, APNG). Pillow's WebP encoder takes all frames as one list, so the frames cannot be streamed to the file; instead `MAX_ANIMATION_OUTPUT_PIXELS` (20 MP, a constant) caps frames x output width x output height. A longer or larger animation keeps all its frames but is scaled down to fit (60 frames of 800x800 are now 577x577; below 240 px it becomes a still first frame). On the source side frames are already decoded one at a time, but the decoder keeps the canvas and the previous frame and an RGBA resize copies once more (about 5 full frames), so an animation whose frame is over `MAX_ANIMATION_FRAME_PIXELS` (6 MP) is shown as a still first frame. The frame count (60) and width x height x frames (200 MP) limits from 2.33.0 are unchanged.
+
+Measured peak RSS of one preview job (`_download_and_compress_image`, Pillow 13.0, macOS, flat-colour test images, input bytes included; two to three runs, the spread is the allocator):
+
+| Image | 2.33.3 | 2.33.4 |
+|---|---|---|
+| 40 MP RGBA PNG | +512 MB | refused |
+| 40 MP RGB JPEG | +346 MB | +68 MB (decoded at 1/2) |
+| 48 MP RGB JPEG | refused | +68 MB (decoded at 1/2) |
+| 20 MP RGBA PNG | (about +510 MB at 40 MP) | +188 MB |
+| 60 frames of 800x800 GIF | +190..207 MB | +118..155 MB |
+| 60 frames of 1600x1600 GIF | +259..306 MB | +179 MB |
+| 16 frames of 3000x2000 RGBA WebP | not measured | +174..184 MB |
+| 10 frames of 5000x4000 RGBA WebP | +383 MB | still first frame, about +190 MB |
+
+The worst job of every type is now about 190 MB: 8 slots are about 1.5 GB, plus about 50 MB for the bot itself (a bare `import bot`; the running bot with the RPC server and the heavy/monolith jobs was not measured).
+
+### Added
+- `MAX_IMAGE_PIXELS` setting (README, `.env.example`, `docker-compose.yml`).
+
 ## 2.33.3
 
 ### Changed
