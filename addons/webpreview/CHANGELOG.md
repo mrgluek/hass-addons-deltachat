@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.33.5
+
+### Fixed
+- **Settings were not reaching the container.** `docker-compose.yml` passes variables only through its explicit `environment:` list, and these were missing from it, so setting them in `.env` had no effect: `JINA_TIMEOUT_SECONDS` (default 45), `JINA_MAX_CONCURRENT` (2), `JINA_QUEUE_WAIT_SECONDS` (5), `DOWNVOTE_THRESHOLD` (3), `DISPLAY_NAME` and `STATUS_TEXT` (empty = built-in default). Defaults match the code. `.env.example` now also lists `DOWNVOTE_THRESHOLD`, `DISPLAY_NAME`, `STATUS_TEXT`, `ARCHIVE_TODAY_MIRRORS`, `ARCHIVE_TODAY_PROXY_URL`, `WAYBACK_ACCESS_KEY` and `WAYBACK_SECRET_KEY` (already passed by compose).
+
+### Added
+- `tests/test_compose_env.py` fails when the code reads an environment variable that compose does not pass, or when `.env.example` lists one that compose does not pass.
+
 ## 2.33.4
 
 ### Changed
