@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.33.3
+
+### Changed
+- **At most 2 Jina Reader requests run at once** (`JINA_MAX_CONCURRENT`, default `2`, allowed `1`-`4`; invalid value = default, out of range = clamped). Since 2.33.2 one Jina request may take 45 s, and a burst of slow calls (`/tldr`, reader mode, preview fallback) could fill the worker pools that other chats' previews share. A call that finds no free slot waits at most `JINA_QUEUE_WAIT_SECONDS` (default `5`, `0` = do not wait, capped at `JINA_TIMEOUT_SECONDS`; invalid or negative = default), so a worker slot is not held for long while waiting, then fails like any other Jina failure; it is not counted in the Jina daily budget, and no failure is written to the preview cache, so the next attempt really tries. The give-up flag is also cleared at the start and end of every worker job.
+
 ## 2.33.2
 
 ### Fixed
