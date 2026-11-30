@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.57.2
+
+### Fixed
+- **Plain `/newgroup` works in groups with Ntfy Bot again.** Ntfy Bot removed its own `/newgroup` in 1.7.0 (replaced by `/newchannel`), but the bouncer still left plain `/newgroup` to it in any group where it was a member, so neither bot answered. The yield is removed: plain `/newgroup` is always handled by the bouncer (cooldown and admin exemption unchanged; `/newgroup@bouncer` still works). The `NTFY_BOT_ADDRS` setting is gone (a leftover value is ignored). This also removes a member lookup (`get_chat_contacts` plus one `get_contact` per member) that ran on every plain `/newgroup`; nothing new runs per message.
+
 ## 2.57.1
 
 ### Fixed
