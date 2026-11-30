@@ -1,5 +1,53 @@
 # Changelog
 
+## 2.58.0
+
+Fixes from the security and load audit of v2.57.2. No new commands; some commands got limits (see "Changed behaviour").
+
+### Fixed (security)
+- **A member's name could remove a chat from the catalog (#4).** Whether the bot itself was removed from a chat was also read from the text of the info message, which contains member names: a member called "you left" who left, or any member-removed message with such a name, deleted the catalog entry and (for a channel) its web preview. Self-removal now counts only when the info message names the bot (`info_contact_id`) or, when it names nobody, when the bot is no longer in the member list. Member events are recognized by their system message type only.
+- **ActivityPub (#5).** A channel takes at most `AP_MAX_FOLLOWERS_PER_CHANNEL` (5000) followers and `AP_MAX_FOLLOWERS_PER_HOST` (500) from one host; posts are delivered `AP_DELIVERY_CONCURRENCY` (10) inboxes at a time with `AP_CONNECT_TIMEOUT` (3 s) and `AP_DELIVERY_TIMEOUT` (10 s), where one dead inbox used to hold a whole post for 15 s in a single sequential loop; a follower is removed only when its inbox failed `AP_DROP_AFTER_FAILURES` (10) deliveries in a row **and** kept failing for `AP_DROP_AFTER_DAYS` (7) days (the first failure of a run is stored, a success clears it; a pass in which at least 90% of more than one inbox failed is our own outage and counts for nothing); a refused Follow logs one WARNING per channel and cap; a failed actor or key fetch is not repeated for `AP_FAILED_FETCH_TTL` (300 s); remote actor documents are limited to `AP_ACTOR_MAX_BYTES` (64 KB, was 256 KB, times 1,024 cache entries).
+- **Limits per sender (#6).** Every command has a token bucket per sender (`COMMAND_BURST` 10, refilled at `COMMAND_RATE_PER_MINUTE` 10; 0 turns it off). Over the limit a command is ignored without an answer (an answer would cost a send); the admin is exempt. `/ip`, `/dns` and `/whois` take at most `QUEUE_MAX_PER_SENDER` (2) jobs per sender in their queues, and one contact has at most one echo call at a time.
+- **`/chat<ID>` join requests (#7).** One open request per person and chat (an unanswered one blocks a new one for `JOIN_REQUEST_OPEN_DAYS`, 7), a cooldown per sender (`JOIN_REQUEST_COOLDOWN_SECONDS`, 60), the sender's text is cut to one line of `JOIN_REQUEST_MAX_TEXT` (300) characters, people with a banned key are refused, and requests older than 30 days are deleted by the hourly cleanup.
+- **`/newgroup` (#8).** The sender must be known to the bot for `NEWGROUP_MIN_AGE_DAYS` (3) days, at most `NEWGROUP_MAX_PER_DAY` (3) groups per sender and `NEWGROUP_MAX_PER_DAY_TOTAL` (30) in total per 24 h, and a group where the bot is still the only member after `NEWGROUP_UNUSED_HOURS` (24; 0 = never) is deleted by the hourly monitor. Admin: no limits, groups never deleted. Groups made before this version are not tracked and stay.
+- **Groups are mirrored to the web only when the admin turns it on (#11).** A group invite link sent with `/dchanneladd` is stored as a group (`is_group`): `web_enabled=0` whoever made the link, never auto-approved, not readable through the secret review preview, and **nothing is read or stored from the group** until `/dchannelweb<ID>on`. When mirroring starts (that command, or the admin adding the group with `/dchanneladd`), the bot posts a notice in the group with the link, what is copied and how to stop it; only later messages are copied. Broadcast channels submitted by their owner behave as before.
+- **Web (#12, #14).** The avatar lookup of a channel (3-4 blocking RPC calls) runs off the event loop, a channel without a picture is remembered for `AVATAR_MISS_CACHE_SECONDS` (3600) and the profile picture of a member is no longer used as the channel's. `X-Ingress-Path` is honoured only from a trusted proxy (the same set as `X-Forwarded-For`; `WEB_TRUSTED_PROXIES` adds addresses). `/api/v1/instance` no longer shows the admin's Delta Chat address (`INSTANCE_CONTACT_EMAIL` sets one). An unresolvable inbox activity is logged by type and actor, not as a whole body; info messages (member names, group events) are logged at DEBUG.
+
+### Load (#2, #3, #9, #10, #13)
+- **Away check (#2):** the away table (a few rows) is read once and kept (changed by `/away` and `/back`); a message costs no query and no RPC when nobody is away; otherwise the away table is intersected with the chat's cached member ids first, so a chat with no away member costs no RPC either.
+- **Autokick (#3):** one overview per chat and pass (the warning and kick steps share it; `/bounce` makes one). Contacts come in one `get_contacts_by_ids` call, first-seen times, warnings, the away table and the ignore list in one query each. The admin and ignore checks (they need a key fingerprint, an RPC call) run only for members past the warning threshold, and found fingerprints are kept for an hour.
+- **`/slap`, `@nick`, `/top`, `/search`, `/relays`, `/bounce <name>` (#9):** a chat's member list is read once per `MEMBER_CACHE_SECONDS` (60) and shared by all of them (contacts in one batch); messages are read `RPC_BATCH_SIZE` (100) at a time with `get_messages`; a contact's address list (`get_contact_encryption_info`) is kept `ENC_INFO_CACHE_SECONDS` (600); the member counts behind `/chat<ID>` and welcome greetings are kept `MEMBERSHIP_CACHE_SECONDS` (300). `/slap`, `/top`, `/search` and `/relays` run in a worker thread (at most `HEAVY_COMMAND_MAX_QUEUED`, 4, per command), as `/cmping` does. The `@nick` cooldown starts before the lookup, so a nick that fits nobody costs one lookup per `MENTION_COOLDOWN_SECONDS`, not one per message.
+- **`/cmpinglist`, `/cmcallstatus` (#10):** one query for the averages (`get_average_pings_for_servers`), one for the call status of all servers, one whitelist read (`whitelisted_many`); a per-chat cooldown (`CMLIST_COOLDOWN_SECONDS`, 30; admin exempt, a command inside the cooldown runs when it ends, like `/bounce`).
+- **Hourly monitor (#13):** the `chats` table is read in one query, new groups are started in one transaction, the chat type is asked once per chat and process (not twice per pass), the catalog refresh writes all first-seen rows in one transaction.
+
+### Changed behaviour
+- A member who is the bot admin or on the autokick ignore list now counts as active in the `/bounce` summary ("All N members are active") instead of being left out; warnings and kicks are unchanged.
+- `/slap <name>` looks for the name among the current members, not among everyone who wrote in the last 1,000 messages; someone who left is no longer found.
+- A contact the bot has known for less than 3 days can no longer use `/newgroup`; a second `/chat<ID>` request to the same group is answered "already pending".
+- A command over the per-sender limit gets no answer.
+- Database: new table `created_groups`, new columns `catalog_channels.is_group` and `ap_followers.failed_deliveries` and `first_failed_at`, one new index; all added by `init_db` with `IF NOT EXISTS` / `ALTER TABLE ADD COLUMN`, nothing is rewritten.
+- **On upgrade, groups that are already mirrored keep mirroring.** On the first start the bot checks the chat type of every catalog channel and marks all groups (so nothing more is read from a group whose mirroring is off, and the notice is posted if the admin turns it on later); for the groups that are mirrored now it posts the notice in the groups that members had submitted and sends the admin a list with `/dchannelweb<ID>off` for each. Nothing is switched off or on; posts already stored for groups with mirroring off are kept (not shown anywhere, not added to). Followers over the new caps stay; the caps only stop new ones.
+
+### Measured (generated data of production size: 282 chats, 40 relays, 10 groups of 300 members; fake core, `scripts/measure_audit_load.py`)
+Counts are RPC calls / database connections (reads+writes); CPU is the bot's own, in ms.
+
+| Path | v2.57.2 | 2.58.0 |
+|---|---|---|
+| message in a 300-member group, nobody away / 2 members away elsewhere | 1 RPC, 300 queries, 1.05 ms | 0 RPC, 1 query / 0 RPC (cached member ids), 0.02 ms |
+| autokick overview, 300 members | 1,202 RPC, 1,201 queries, 7 ms | 18 RPC, 6 queries, 1 ms (again: 2 RPC) |
+| hourly monitor pass (282 chats, 10 autokick groups) | 25,043 RPC, 24,849 queries, 143 ms | 473 RPC, 58 queries, 5 ms |
+| `/slap` (name nobody has / member) | 2,002 / 102 RPC | 3 / 3 RPC |
+| `@nick` nobody has, 10 messages | 3,030 RPC | 3 RPC |
+| `/top`, 1,500 messages in 24 h | 1,511 RPC | 26 RPC |
+| `/search` 300 members (again) | 612 (611) RPC | 313 (10) RPC |
+| `/relays` 300 members (again) | 601 (601) RPC | 302 (0) RPC |
+| `/cmpinglist`, 40 relays | 201 queries, 6 ms | 5 queries, 2 ms |
+| `/cmcallstatus`, 40 relays | 43 queries | 4 queries |
+| `/chat<ID>`, 20 people / 10 times one person | 5,700 / 2,850 RPC, 10 posts | 323 / 20 RPC, 1 post |
+| one post to 1,000 followers (2 ms per inbox) | 2.41 s, 1 at a time | 0.27 s, 10 at a time |
+
+Tests: `tests/test_audit_load.py` asserts a bound on each of these (and on the new limits); the load tests fail on v2.57.2. `tests/loadkit.py` and `tests/loadscenarios.py` build the data. The 1 h and 24 h production CPU checks and the py-spy profile of the load gate are not part of this release commit: they follow the deploy.
+
 ## 2.57.2
 
 ### Fixed
