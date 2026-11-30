@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.33.2
+
+### Fixed
+- **`/tldr`, reader mode and previews failed on pages Jina needs about 20 s for** (seen on a `PROXY_DOMAINS` site: the bot's own fetch got an anti-bot challenge, Jina returned the article through `JINA_CRAWL_PROXY_URL` in 17 s, but the bot gave up after 15 s). Jina Reader requests now wait up to 45 s. The socket deadlines in `netsafe` (20 s for headers, 90 s total) are raised to match for these requests only; no other request changed.
+
+### Added
+- `JINA_TIMEOUT_SECONDS` (default `45`, maximum `120`): how long one Jina Reader request may take. An invalid or non-positive value falls back to the default.
+
 ## 2.33.1
 
 ### Fixed
