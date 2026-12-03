@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.1
+
+### Changed
+- **Status apps: a chat with 30 or more monitors waits five minutes between non-urgent updates**, like a chat with 10 or more members (`LARGE_STATUS_CHAT_MIN_MONITORS`; fewer members and fewer monitors keep 60 s). A chat of 90 or 68 monitors with 7 voting nodes each had some monitor or node vote change about once a minute and sent 27-30 app mails an hour, so it sat at the 30 an hour cap and logged "Status app update capped" every hour. The monitor count is the length of the row list the 30 s audit already reads in its one query (and of the state `_deliver_status_app` has built); no query, RPC call or config read is added. The cap is unchanged (30; 12 for chats with 10 or more members and no live session): with a 300 s interval at most 12 non-urgent updates an hour are sent anyway. Urgent changes (monitor edits, incidents: a changed dirty revision) still bypass the interval, and realtime mode (1800 s) is unchanged.
+- **The votes of a monitor are hashed in name order.** They arrive in the order the peers answered, so the same state in another order was a new state and an update. `status_state_hash`, `_monitor_sig` (delta) and the audit's skip signature sort them; the state sent to the app and the realtime state keep the order they were built in. Wire protocol: unchanged (same payload, same app, same delta format).
+- After the upgrade the stored hash of a chat was taken in arrival order, so a chat whose votes are not already in name order sends **one** update once its interval has passed, which stores the new hash; nothing more is sent while the state is unchanged (`UpgradeFromTheOldHash`). The first delta after that may list more monitors than usual (their old signatures were in arrival order).
+
+Load, simulated chat (90 monitors, 7 nodes, 3 members, a vote flip, a vote reorder or a partial flip every minute in turn, one hour of 30 s passes with the real audit): **30 sends an hour before (the cap) and 12 after**. Per 30 s pass: 7.1 connections before, 3.0 after (a chat held by the interval is no longer built into a state), core calls 1.08 before and after. `python -m tools.loadbench.release310`: 2 connections and 1 RPC call per pass with 200 chats, identical before and after. The sort is per monitor in memory, over at most 7 votes, where the state is already built.
+
 ## 3.1.0
 
 Fixes of the security and load audit of 2026-11-30 (findings 1-11 and 13-15; 12 and 16 are not part of this release).
