@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.59.2
+
+### Added
+- **One INFO log line per Uptime verdict answer.** Until now the log said only that a source answered; the verdict, voters and basis were visible only in the stored row of an accepted answer, so "answered in time but not accepted" could not be explained. Now every response that matches a request logs one line: `Verdict answer (cmping): hosts=3 source=Uptime A status=ok in=4.2s [0:up/5/monitor/accepted 1:up/1/monitor/one-voter-same-network 2:down/5/monitor/down]`. Per host `<index>:<verdict>/<voters>/<basis>/<accepted|why-not>` with why-not one of `down`, `unknown`, `refused`, `one-voter-same-network`, `mismatch`, `stale` (an answer after the deadline, which only refreshes a row), `other`. Hosts are only indexes in request order: no relay names, addresses or fingerprints; the source is its name. At most 50 hosts and about 600 characters (`+N more`). Late answers log `Verdict answer LATE ...`, a duplicate logs one short line, a request nobody answered by the deadline logs `no answer by the deadline from 1 of 1 source(s), hosts=3`. No database read or write, no RPC, no change in behaviour; nothing is built when INFO is off.
+
 ## 2.59.1
 
 ### Fixed
