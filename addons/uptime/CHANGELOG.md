@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.1
+
+### Changed
+- **`/gping` is answered by one node per chat.** In a group that holds two or more Uptime nodes every node used to answer and spend its own budget. Now only one does, chosen without any new peer message or network call: each node computes the same choice from its own peer table and the chat's member list.
+  - **Rule:** the candidates are this node and the peers that are members of the chat, run 3.2.0 or newer (the peer table's `version`), are not marked offline and have no vote pause (in memory); the candidate with the lowest key fingerprint answers. The others send nothing (no reply, no reaction, no "another node answers") and spend no budget. The sender must still be this node's admin (a non-admin gets the same "admin only" reply as before).
+  - **`/gping@<name> …`** (existing `@` suffix: address, local part, node name or a prefix of one) is answered by the named node and only by it: the others never see the command.
+  - **Degraded cases, always on the side of answering:** a 1:1 chat, or no other node in the chat: this node answers as before. A peer older than 3.3.1 (3.2.x, 3.3.0) answers whatever it sees, so when it has the lowest key the new nodes stay silent (one answer), and when it has not the chosen new node answers too (two answers, never none). A peer on 3.1 or older, or with no version in the table, cannot answer `/gping` and is not a candidate. A peer marked offline or paused for votes is skipped and the next lowest key answers. Anything unknown (member list or a key unreadable, a peer with no stored key) means this node answers. Peers are assumed to share this node's admin (it paired them); a peer with a different admin is not told apart, so if the chosen node stays silent, use `/gping@<name>`.
+  - **Cost per command:** two core calls (chat members, then their addresses) and one read of the peer list, however many peers there are; none in a 1:1 chat; no database connection, config read or call per peer. The own key comes from the existing per-process cache.
+  - Help text and README updated. Tests (`tests/test_release_331.py`): fake chats of 2 and 8 nodes, each node running the real choice on its own view (exactly one answers, any key order), `@name` through the real parser wrapper, the degraded cases, and a bound of 2 core calls, 1 read and 1 key lookup with 8 peers.
+
 ## 3.3.0
 
 ### Added

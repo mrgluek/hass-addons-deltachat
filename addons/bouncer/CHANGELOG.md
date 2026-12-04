@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.59.1
+
+### Fixed
+- **Every setting the code reads now reaches the container.** `docker-compose.yml` has no `env_file`, it passes the variables listed under `environment:`, so a variable missing there was ignored when set in `.env`. Added (pass-through, the code keeps its defaults): `UPTIME_VERDICT`, `VERDICT_DEADLINE`, `VERDICT_CHECKS`, `VERDICT_SAME_NETWORK` (2.59.0), `RELAY_NOTE_MIN_DOWN_SECONDS`, `CHEBURCHECK_URL`, `VIRUSTOTAL_USER_COOLDOWN_SECONDS`, `MAX_QUEUED_VIRUS`, `MAX_QUEUED_CMPING`, `MAX_QUEUED_CMCALL`, `OUTBOX_MAX_QUEUED_ORDINARY`. No default and no existing entry changed.
+- `.env.example` was missing settings the code reads; added (commented out, with their defaults): `CALL_ECHO`, `CALL_ECHO_WHO`, `CALL_ECHO_DELAY`, `CALL_ECHO_MAX_SECONDS`, `CALL_ECHO_MAX_CONCURRENT`, `CALL_ECHO_STUN`, `CALL_ECHO_LOG_DAYS`, `CALL_TURN_HOSTS`, `TURN_TEST_PAGE`, `CALL_DEBUG_LOG`, `CMCALL_MONITOR_INTERVAL`, `CMCALL_MONITOR_DURATION`, `CMCALL_DEGRADED_LOSS_PCT`, `CMCALL_NOTICES`, `CMCALL_ALERTS`, `MEET_TOTAL_SLOTS`, `MEET_MAX_ROOMS`, `MEET_MAX_PARTICIPANTS`, `MEET_IDLE_MINUTES`, `MEET_MAX_HOURS`, `MEET_RING_SECONDS`, `MEET_MAX_ROOMS_PER_USER`, `MEET_MUSIC_VOLUME`, `MEET_MUSIC_DUCK`, `VIRUSTOTAL_USER_COOLDOWN_SECONDS`, `MAX_QUEUED_VIRUS`, `MAX_QUEUED_CMPING`, `MAX_QUEUED_CMCALL`, `CENSYS_API_TOKEN`, `CENSYS_MONTHLY_LIMIT`, `CERTSPOTTER_API_KEY`, `ENABLE_REMBG`, `REMBG_MODEL`, `REMBG_PRIORITY`, `OUTBOX_MAX_QUEUED_ORDINARY`.
+
+### Added
+- `tests/test_compose_env.py` fails when the code reads a setting that the compose `environment:` list does not pass, when `.env.example` lists one that compose does not pass, when the code reads one `.env.example` lacks, or when the compose file does not parse. A short allowlist in the test names the deliberate exceptions (test hooks, values set by the Dockerfile).
+
 ## 2.59.0
 
 ### Added
