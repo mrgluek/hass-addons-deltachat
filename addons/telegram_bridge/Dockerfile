@@ -23,7 +23,14 @@ RUN (git clone --depth 1 -b ${BOT_REF} https://github.com/mrgluek/${BOT_REPO}.gi
      git clone --depth 1 https://github.com/mrgluek/${BOT_REPO}.git /app || \
      git clone --depth 1 https://git.gluek.info/gluek/${BOT_REPO}.git /app)
 
-RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
+# The bot's requirements.txt is a complete hash-locked file (uv, all transitive deps pinned) since
+# 2.40.0, as is build-requirements.txt (setuptools/wheel for the source-only pyaes and pypng).
+# Debian bookworm's pip 23.0.1 cannot match the extra in deltabot-cli's "deltachat2[full]>=0.10.0"
+# dependency against the pin "deltachat2==0.10.0" and fails with "all requirements must have their
+# versions pinned with ==". --no-deps is correct for a complete lock: pip installs exactly the
+# hashed set and never resolves anything on its own. Hash checking stays on.
+RUN pip3 install --no-cache-dir --break-system-packages --require-hashes -r build-requirements.txt && \
+    pip3 install --no-cache-dir --break-system-packages --require-hashes --no-build-isolation --no-deps -r requirements.txt
 
 COPY run.sh /run.sh
 RUN chmod a+x /run.sh
