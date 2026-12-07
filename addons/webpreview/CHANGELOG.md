@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.34.0
+
+### Added
+- **`AI_CHAIN`: one configurable AI provider chain.** A comma-separated list of `provider:model` steps tried in order, for example `AI_CHAIN=openrouter:anthropic/claude-haiku-5.5,gemini:gemini-4-hydrogen,gemini:gemini-3.8-flash`. Providers are `gemini` and `openrouter`; they can be mixed in any order and a provider or model may repeat (the model part may itself contain `:`, as in `qwen/qwen3.8-27b:free`). An invalid entry is ignored with a warning. **Unset or empty = exactly the old behaviour** (all of `GEMINI_MODELS`, then all of `OPENROUTER_MODELS`), so nothing changes without a `.env` edit.
+  - Each step is tried once; no step is tried more than the chain lists it. Each provider has one time budget per request: `GEMINI_TIME_BUDGET` (30 s) and the new `OPENROUTER_TIME_BUDGET` (60 s, 5-600). Steps of a provider that run out of budget are skipped.
+  - A failed model goes into cooldown and is skipped without waiting: HTTP 5xx 90 s, timeout 5 min, rate limit (429) 1 h, model not found (404) 24 h. A group of steps whose models are all in cooldown is skipped at once. `GEMINI_MAX_TIMEOUTS` (2 timeouts in a row skip the rest of Gemini) works as before and counts across the whole request.
+  - OpenRouter supports images but not audio: for audio (or any non-image media) its steps are skipped at once, with no call, wait or cooldown, so a chain with Haiku first sends voice messages straight to the next Gemini step while text and images still try Haiku first. A step whose provider has no API key is skipped too. Gemma steps are skipped for media.
+  - `/google` (Google Search) is untouched: its own key, its own models, no fallback.
+- **One INFO log line per AI answer** in both modes, naming the model that answered and each step that failed or was skipped with the reason, e.g. `AI chain (AI_CHAIN): answered by gemini:gemini-4-hydrogen; not used: openrouter:anthropic/claude-haiku-5.5=timeout` (`AI chain (default): ...` without `AI_CHAIN`). Successful Gemini answers were not visible in the log before. Only provider, model and reason are logged: no keys, no user text.
+- **Stats table `ai_chain_log`**: one row per model call (`provider`, `model`, `outcome` = `ok` or `timeout`, `http_503`, `empty`, ...), written with one database connection per answer, kept 90 days. `database.get_ai_chain_stats(since_ts)` returns the counts per model so the share of each model can be computed. Skipped steps are not stored.
+- **Token budget checks (both modes, not `/google`).** A Gemini answer with `finishReason=MAX_TOKENS` or an OpenRouter answer with `finish_reason=length` (cut off, or empty because reasoning used the whole limit) is logged at WARNING with provider, model, finish reason and token counts (no user text). It is retried once per request on the same model with twice the limit (at most `AI_RETRY_MAX_TOKENS`, default 16384), so a request makes at most one call more than its chain lists. If the retry fails the cut-off text is used (trimmed to a whole sentence, as before) when there is one, otherwise the chain goes to the next step. Outcomes `truncated` and `empty_limit` appear in the log line and in `ai_chain_log`.
+- **Settings for the token budgets**, defaults equal to the old fixed values: `AI_SUMMARY_TOKENS` (4096, `/tldr` and voice summaries), `AI_SHORT_SUMMARY_TOKENS` (2048, preview TL;DR), `AI_SUMMARY_CONTEXT_CHARS` (20000), `AI_RETRY_MAX_TOKENS`, `OPENROUTER_EXTRA_TOKENS` (2048, the headroom added to OpenRouter requests) and optional `AI_THINKING` (reasoning depth for Gemini answers other than `/google`; empty = model default). Recommended for Hydrogen (about 1200 thinking + 700 answer tokens on average): `AI_SHORT_SUMMARY_TOKENS=3072`.
+- `OPENROUTER_TIME_BUDGET` and `AI_CHAIN` are passed through `docker-compose.yml` and listed in `.env.example`.
+
+### Changed
+- In the old chain mode (no `AI_CHAIN`) the behaviour is unchanged, including the 5-minute cooldown after HTTP 5xx; the short 5xx cooldown applies only with `AI_CHAIN`.
+
 ## 2.33.6
 
 ### Fixed
