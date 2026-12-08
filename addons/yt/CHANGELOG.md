@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.2
+
+### Changed
+- **Save buttons on their own line, only in the admin's private chat.** The link listing used to put the download buttons and the save buttons on one line. Now line 1 is `📼 480p (~10.6 MB) /yt_ID   💿 Opus (~2.5 MB) /ytm_ID` for everyone, and line 2 is `📼 💾 Save to Jellyfin /yts_ID   💿💾 Save to Navidrome /ytms_ID`, shown only when the sender is the admin and the chat is a private 1:1 chat (not in groups, not for others). The same rule and wording apply to the "Save to Navidrome" lines under a sent track or part. `/yts` and `/ytms` themselves are unchanged.
+
 ## 1.14.1
 
 Hotfix: the Jellyfin library scan after `/yts` works with Jellyfin 12.
