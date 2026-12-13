@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.4
+
+### Fixed
+- **False DOWN on every ping target on a node whose ICMP is broken but is not Docker Desktop** (a Mac under Kiri, a Docker-like Linux VM whose kernel string has no `linuxkit`): echoes via the datagram socket and via `ping` got 100% loss to 1.1.1.1, 8.8.8.8 and 9.9.9.9 while TCP, HTTP and DNS worked, and about 25 ping targets went DOWN every 5 minutes. The node now tests ICMP itself: one pass over the three anchors (2 echoes each, and a TCP connect to port 443 of the same anchors). If no anchor answers by ICMP but TCP works, ping is marked unreliable and the node abstains on ping targets (⚪, no vote), like Docker Desktop. If the network is down altogether the result is "unknown" and the previous state stays.
+  - **When.** The first ping check of a run waits for the first pass; later passes start in the background every 12 minutes (`ICMP_SELFTEST_INTERVAL`) and re-enable ping as soon as an echo is answered. The pass is per node, not per target: 150 ping targets still cost one pass of at most 3 echo series and 3 connects per interval (tested).
+  - **Log.** One WARNING on each state change (ICMP found broken, ICMP back).
+  - **Settings.** `PING_ON_DOCKER_DESKTOP=1` still forces ping on (no self-test). New `PING_RELIABLE=0` forces the node to abstain on ping targets whatever the tests say.
+- The abstain reason shown for ping is now "Ping not reliable on this node (ICMP replies do not arrive)".
+
 ## 3.3.3
 
 ### Added
