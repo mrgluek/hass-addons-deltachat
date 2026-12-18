@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.5
+
+### Fixed
+- **Ready for chatmail core 2.71, still works on 2.66.** Core 2.71 removed the JSON-RPC fields `Message.show_padlock`, `BasicChat.is_encrypted`, `FullChat.is_encrypted` and `Contact.is_key_contact` (it delivers only end-to-end encrypted messages and has only key contacts). The bot read them with the default "no", so on 2.71 every peer message would have been dropped as unencrypted, realtime peer channels would never have started and the admin contact lookup would have skipped every contact. A missing field now means "yes" and only an explicit `false` means "no": `_msg_encrypted()` for `show_padlock`, `_is_key_contact()` for `is_key_contact`, and `is_encrypted is not False` for the private peer chat check. On 2.66-2.70 the fields are present and nothing changes. The core pin is not changed in this release.
+- `Mailinglist` stays in the group-type lists as a plain string, so a core without that chat type is not a problem.
+- Tests: `tests/test_core_271_compat.py` runs real `deltachat2` payloads with and without the removed keys (6 of 8 checks fail on 3.3.4).
+
 ## 3.3.4
 
 ### Fixed

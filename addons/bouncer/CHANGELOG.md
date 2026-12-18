@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.59.3
+
+### Fixed
+- **Ready for Delta Chat core 2.71 (the pinned core stays 2.66.0).** Core 2.71 removes the JSON-RPC fields `Message.show_padlock` and `Contact.is_key_contact` (and `is_encrypted`, `ChatType.Mailinglist`). The bot read them with a default of "not encrypted" / "not a key contact", so on 2.71 every `HELLO_ACK` / `VERDICT_RESP` from an Uptime source would have been dropped as unencrypted and the admin contact lookup would have fallen back to the address lookup. Now a missing `show_padlock` counts as encrypted (2.71 delivers only encrypted messages) and a missing `is_key_contact` counts as a key contact (2.71 lists only key contacts); when the key is present (2.66) it decides as before. `is_encrypted` is not read by this bot. Chat types are compared as strings, so the removed `Mailinglist` value needs no change.
+- Tests with real `deltachat2` payloads that lack the removed keys and with the 2.66 keys.
+
 ## 2.59.2
 
 ### Added

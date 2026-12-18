@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.2
+
+Compatibility with Delta Chat Core 2.71, which removes the `is_key_contact` field of contacts. The core pin stays at 2.69.0; this works on 2.66 to 2.70 and 2.71+.
+
+### Fixed
+- **Contact Sync Without `is_key_contact`**: the sync read the field with a default of false, so on core 2.71 every claim was skipped and never re-verified or updated. A missing field now counts as a key contact (only an explicit `false` skips the contact); the fingerprint comparison still decides what is trusted.
+
 ## 1.19.1
 
 Dependency updates only; no bot code changed.
