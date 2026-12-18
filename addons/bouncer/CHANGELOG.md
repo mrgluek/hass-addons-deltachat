@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.59.4
+
+### Changed
+- **Delta Chat core pin 2.66.0 -> 2.71.0** (`deltachat-rpc-server` and `deltachat-rpc-client` in `requirements.txt`; no hashes and no other pin in the repository). 2.59.3 already reads the removed `show_padlock` / `is_key_contact` fields with safe defaults, so this is the only change. Checked on the real 2.71.0 wheels: the full test suite (1112 tests) passes, and the rpc server starts, answers `get_system_info` (`v2.71.0`), takes a config value and lists chats. Core 2.71 migrates old unencrypted chats on first start (back up the account directory before the first start; a rollback of the binary works at database level).
+
 ## 2.59.3
 
 ### Fixed
