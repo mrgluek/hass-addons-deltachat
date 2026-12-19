@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.2
+
+### Changed
+- **Delta Chat Core 2.71.0**: `deltachat-rpc-server` is pinned to 2.71.0 (was 2.66.0). Core 2.71 removes `Contact.is_key_contact`, `Message.show_padlock`, `is_encrypted` and `ChatType.Mailinglist` from the JSON-RPC, drops unencrypted messages and ad-hoc groups, and migrates old address-contact chats on the first start; 1.17.1 already reads the removed fields safely, and the bot uses none of the removed methods. Checked with the real 2.71.0 wheel: unit tests and an rpc-server start with account creation. Moving back to 2.66.0 still opens the migrated database.
+
 ## 1.17.1
 
 ### Fixed
