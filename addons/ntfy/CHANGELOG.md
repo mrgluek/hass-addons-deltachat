@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+### Changed
+- Delta Chat core (`deltachat-rpc-server`) pinned to 2.71.0 (was 2.66.0). No code change: the bot does not read the fields removed in the newer core (`show_padlock`, `is_encrypted`, `is_key_contact`, `Mailinglist`). The full test suite passes against the real 2.71.0 wheel, and the RPC server starts and answers (version, account creation, config). No relay end-to-end test exists in this repository, so none was run.
+
 ## 1.8.0
 
 Security and load audit of 1.7.2 (all 15 findings). Anonymous publishing keeps working; abuse is limited instead of requiring a token.
