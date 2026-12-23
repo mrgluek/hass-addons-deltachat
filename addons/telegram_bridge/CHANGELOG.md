@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.43.0.1
+
+Add-on only change; the bot stays 2.43.0.
+
+### Fixed
+- **rlottie (renders `.tgs` stickers) is built from source, as in the bot's own Docker image.** The 2.43.0 add-on image shipped the library inside the `rlottie-python` wheel, which lacks upstream security fixes. The image now builds it from the upstream commit and with the patches of the bot's `build_rlottie.sh`.
+
+### Note
+- **On Home Assistant OS animated and video stickers are not converted.** The converter only runs confined, and the HA OS kernel does not enable Landlock. The bot logs one warning and sends stickers as they are (`.tgs` / `.webm`), as before 2.43.0.
+
 ## 2.43.0
 
 ### Added

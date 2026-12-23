@@ -148,5 +148,17 @@ class TestSyncAddonVersion(unittest.TestCase):
         self.assertEqual(self._read("CHANGELOG.md"), original)
 
 
+class TestAddonRevision(unittest.TestCase):
+    def test_revision_of_the_same_bot_version_is_synced(self):
+        self.assertTrue(check_versions.is_synced("2.43.0", "2.43.0"))
+        self.assertTrue(check_versions.is_synced("2.43.0.1", "2.43.0"))
+
+    def test_a_new_bot_version_is_not(self):
+        self.assertFalse(check_versions.is_synced("2.43.0.1", "2.43.1"))
+        self.assertFalse(check_versions.is_synced("2.43.0.1", "2.44.0"))
+        self.assertFalse(check_versions.is_synced("2.43.10", "2.43.1"))
+        self.assertFalse(check_versions.is_synced("2.43.1", "2.43"))
+
+
 if __name__ == "__main__":
     unittest.main()
