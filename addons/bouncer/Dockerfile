@@ -45,10 +45,6 @@ FROM app
 
 RUN pip3 install --no-cache-dir --break-system-packages -r requirements.txt
 
-# importing rembg compiles pymatting's numba kernels; done here (as in the bot's image), the first
-# /stickernobg of a new container does not
-RUN python3 -c "import rembg"
-
 # The library of the wheel and its copies give way to the one built above. The build fails rather than
 # ship rlottie-python with the wheel's library (e.g. a bot that has the package but no build script).
 COPY --from=rlottie /out/ /tmp/rlottie/

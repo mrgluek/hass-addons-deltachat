@@ -16,22 +16,18 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.addon }} ${{ matrix.ref }} ${{ matrix.runner }}
+    name: ${{ matrix.addon }} ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         addon: [telegram_bridge, bouncer]
         runner: [ubuntu-latest, ubuntu-24.04-arm]
-        ref: [""]
-        include:
-          - {addon: bouncer, runner: ubuntu-latest, ref: mrgluek/sticker-command-support}
-          - {addon: bouncer, runner: ubuntu-24.04-arm, ref: mrgluek/sticker-command-support}
     steps:
       - uses: actions/checkout@v4
 
       - name: Build
-        run: docker build ${{ matrix.ref && format('--build-arg BOT_REF={0}', matrix.ref) || '' }} -t addon-test "addons/${{ matrix.addon }}"
+        run: docker build -t addon-test "addons/${{ matrix.addon }}"
 
       # The Supervisor runs add-ons with seccomp=unconfined, as root
       - name: Run the sticker tests in the image
