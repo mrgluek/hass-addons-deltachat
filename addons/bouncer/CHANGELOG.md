@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.60.1
+
+### Fixed
+- **`/sticker` on an uncompressed `.tgs` failed** ("cannot identify image file"). Some `.tgs` files are the Lottie JSON itself, not gzipped; 2.60.0 recognised `.tgs` only by the gzip signature, so such a file went to the image path. A `.tgs` is now recognised by its name, the gzip signature or a leading `{"tgs"`, and the converter reads both forms (plain JSON up to 4 MB, the same checks). A `.tgs` never reaches Pillow or the rembg tool, also with animation or background removal switched off; `/stickernobg` on a `.tgs` needs no rembg.
+- **Errors of `/sticker` and `/stickernobg` no longer show server paths, exception texts or program output** (the failed `.tgs` answer named the blob file in the account directory). The chat gets a fixed text, the detail goes to the log.
+- A `.tgs` or video that cannot be converted here says why: switched off (`STICKER_ANIMATION=0`, before this it went to the image path too), or the converter is not available.
+
 ## 2.60.0
 
 ### Added
