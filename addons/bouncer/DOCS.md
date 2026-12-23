@@ -59,6 +59,11 @@ In the **Configuration** tab:
    - `call_echo_max_seconds` / `call_echo_max_concurrent`: Call length cap (default 300 s) and parallel calls (default 2).
    - Call media goes through the TURN server of the bot's relay, so no extra ports are needed.
 
+## Animated Stickers
+
+The add-on converts stickers in a separate process that is confined with Landlock and seccomp, because the files come from strangers. **Home Assistant OS does not enable Landlock in its kernel**, so there `/sticker` (bot 2.60.0 and newer) refuses `.tgs` and video, and makes a still sticker of a GIF or animated WebP with a note. Stickers of still images work as usual.
+On a Home Assistant Supervised install the host kernel decides; Debian kernels have Landlock enabled.
+
 ## Getting Started
 
 1. Start the add-on and scan the **ASCII QR code** in the logs (or click **Open Web UI** in Home Assistant to see the bot landing page).
