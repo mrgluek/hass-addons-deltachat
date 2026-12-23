@@ -133,6 +133,13 @@ def parse_version(version: str):
     except ValueError:
         return None
 
+def is_synced(addon_ver: str, src_ver: str) -> bool:
+    """True if the add-on already ships bot version src_ver. "X.Y.Z.N" is revision N of the add-on for
+    bot X.Y.Z (a change to the add-on itself), which the sync must not turn back into "X.Y.Z"."""
+    if addon_ver == src_ver:
+        return True
+    return src_ver.count(".") == 2 and re.fullmatch(re.escape(src_ver) + r"\.\d+", addon_ver) is not None
+
 # A release heading in a bot changelog: "## 1.2.3" or "## [1.2.3] - 2026-10-16"
 VERSION_HEADER_RE = re.compile(r'^##\s*\[?(\d+(?:\.\d+)*)\]?(?:\s*-.*)?\s*$')
 
@@ -247,10 +254,11 @@ def main():
 
         src_ver = get_source_version(bot_repo)
         
-        status = "✅ Synced" if addon_ver == src_ver else "⚠️ Diff"
+        synced = is_synced(str(addon_ver), src_ver)
+        status = "✅ Synced" if synced else "⚠️ Diff"
         if src_ver == "N/A":
             status = "ℹ️ Source not found"
-        elif args.sync and addon_ver != src_ver:
+        elif args.sync and not synced:
             if sync_addon_version(addon_dir, src_ver, bot_repo):
                 status = f"🔄 Synced to {src_ver}"
                 updated.append((addon_dir, addon_ver, src_ver))

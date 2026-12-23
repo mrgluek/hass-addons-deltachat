@@ -34,6 +34,11 @@ In the **Configuration** tab:
    - `display_name`: Display name shown in Delta Chat profile.
    - `status_text`: Bot status/bio shown in Delta Chat profile.
 
+## Animated Stickers
+
+The add-on converts stickers in a separate process that is confined with Landlock and seccomp, because the files come from strangers. **Home Assistant OS does not enable Landlock in its kernel**, so there animated (`.tgs`) and video (`.webm`) stickers are not converted: the bot logs `Animated stickers are switched off` and sends them as they are.
+On a Home Assistant Supervised install the host kernel decides; Debian kernels have Landlock enabled.
+
 ## How to Bridge Chats
 
 1. Start the add-on and scan the **ASCII QR code** in the logs.
