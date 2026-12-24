@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.4
+
+### Changed
+- **Group Name Permissions**: a group's username can be renamed or unlinked by the member who registered it and by the bot admin. Group usernames with no recorded key (registered before 1.19.0, or by the admin) are managed by the admin only; to hand one to a member, send `/unlink` in the group as admin and let the member send `/link <name>`. A change made by the admin with `/link` keeps the registering member's rights. `/help` and the README say who can do what.
+
 ## 1.19.3
 
 Dependency update only; no bot code changed.
