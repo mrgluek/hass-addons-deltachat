@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.60.2
+
+### Changed
+- **Member activity bookkeeping for `/autokick` and `/bounce`.** A member's inactivity period in a group now counts from the latest of their last message, the time the bot first saw them and the time they were added to that group (as recorded by the bot and by the core). The period also starts no earlier than the bot's own time in the group, and a group the bot is not in is skipped. A member without a first-seen time gets one before they are looked at, so their period starts then; this applies to existing groups from the first check after the update. A stored warning counts only within the current period. The add times are read, read-only, from the core's account database (the JSON-RPC API does not give them); while they cannot be read nobody is removed automatically and the log says why.
+- Cost of the hourly monitor pass (generated data: 160 auto-kick groups, 5,160 memberships, 1,100 contacts; before -> after). Quiet pass: 481 -> 481 bot database connections, plus one read-only core database connection per auto-kick group (0 -> 160); 483 -> 803 SQL statements; CPU 9 -> 23 ms; RPC calls 320 -> 320. First pass with a stored warning for every membership: 5,642 -> 658 connections and transactions (5,160 -> 176 write transactions; warnings are now cleared in one transaction per group); CPU 106 -> 40 ms. One `get_info` RPC call is added per process start.
+
 ## 2.60.1
 
 ### Fixed
