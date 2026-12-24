@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.35.0
+
+### Changed
+- **Claiming a bot.** `/initadmin` now takes a token: `/initadmin <token>`. While there is no administrator the token is written to the bot's log (and printed by `set_admin.py`); `ADMIN_INIT_TOKEN` sets it. The administrator is recognised by the key fingerprint only: an installation that has just an address stored has to claim the bot once with the token, and `set_admin.py` saves an address only together with a fingerprint. Bots that already have a fingerprint stored: nothing changes.
+- **Daily limits for AI requests** (`/ai`, `/tldr`, summaries in previews): `AI_DAILY_LIMIT` (300 for all users) and `AI_USER_DAILY_LIMIT` (50 per user). Cached answers are free, the admin is exempt, `0` turns a limit off.
+- **`/download <url>`** runs in the same job pool, queue and hourly budgets as the other heavy commands.
+- **Memory limits.** One `monolith` run may allocate 1 GB (`MONOLITH_MEMORY_MB`). Images in archives are recompressed without parsing the whole page. Progressive (multi-scan) JPEGs over 25 MP get no preview (`MAX_PROGRESSIVE_JPEG_PIXELS`), a refused preview image is no longer sent in its original form, and MPO files are shown as still pictures.
+- **Only common picture formats are decoded** (JPEG, PNG, GIF, WebP, BMP). Other formats, such as AVIF, TIFF and ICO, get no preview.
+- **`/archive` and `/previewjs`** pages no longer load pictures, styles, scripts or frames from the internet when opened, and connection hints are taken out (`ARCHIVE_ISOLATE`). JavaScript is kept (`ARCHIVE_JAVASCRIPT=false` removes it); a script or a link can still leave the page.
+- **Invidious.** Detected domains are suggested in `/invidious_list` instead of being registered (`INVIDIOUS_AUTO_LEARN=true` for the old behaviour).
+- **`OGINSTAGRAM_HOST` on a private address** serves the bot's Instagram lookups and pictures only; links that users send to that host are not fetched.
+- **File modes.** `data/` and `webpreview/` are kept readable by the bot's user only (0700 / 0600); a backup job on the host has to run as root or as uid 10001.
+- **`/tldr` with an attachment** waits for it in the background.
+- **Pinned build inputs.** `requirements.txt` is generated from `requirements.in` with exact versions and hashes; the base image is pinned by digest and the workflow actions by commit.
+- Settings files and tests are left out of the image. Stricter handling of requests behind a proxy. A backslash in the path or query of a link is accepted again.
+
 ## 2.34.2
 
 ### Changed
