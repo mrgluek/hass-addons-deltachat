@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.7
+
+### Changed
+- **Peer and sync mail parsing.** A frame is read by its outer markers; a `/sync` reply keeps its header and list in front of the block. The format on the wire is the same, so nodes on 3.3.6 and older work with this one in both directions. No new settings, database changes or calls per message; parsing before the handler takes 0.5 µs for an ordinary message (was 1.6) and 18 µs for a 150 KB telemetry mail (was 166), measured on a laptop.
+
 ## 3.3.6
 
 ### Changed
