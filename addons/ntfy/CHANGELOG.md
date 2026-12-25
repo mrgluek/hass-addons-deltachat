@@ -1,5 +1,93 @@
 # Changelog
 
+## 1.9.1
+
+The bot can be the push server of the ntfy Android app (UnifiedPush, off by default), and its JSON streams now work the way that app uses them.
+
+### Deploy notes
+- Nothing to do for the stream changes. UnifiedPush is switched on with `UNIFIEDPUSH_ENABLED=1` in `.env`; all other new settings have defaults (README, "UnifiedPush" and "Limits").
+- Before switching it on, a look at which topics have the form of a push topic (`up` and 12 letters or digits): `SELECT topic FROM subscriptions WHERE length(topic) = 14 AND topic GLOB 'up*' UNION SELECT topic FROM channels WHERE length(topic) = 14 AND topic GLOB 'up*';`. They stay ordinary topics.
+- The database gets two columns, an index and a table at the first start. Rolling back to 1.9.0 keeps working.
+
+### Visible to existing `/json` clients
+- **The `id` of a message is `m<number>t<unix time>`**, the same live, in the history and in the reply to the POST. Before, it was a number in the history, `ntfy-<milliseconds>` live and `ntfy-compat` in the reply, so a client could not tell that it had a message already. Clients must treat it as text. Old ids still work in `since`.
+- **`since=none` sends no history.** Before, it was not known and sent everything.
+- `poll=1` without `since` sends all stored messages (before: none). A stream without `since` still sends no history.
+- An old live id (`ntfy-<milliseconds>`) in `since` means that time (before: everything).
+- `keepalive` lines come every 45 seconds instead of 15 (`STREAM_KEEPALIVE_SECONDS`), so that they wake a phone less often. A client with a read timeout below 45 seconds needs a longer one or the setting.
+- One request can name several topics: `/a,b,c/json` (up to 150). `topic` in `open` and `keepalive` repeats the request, in a message it is the topic of the message.
+- A history response is limited to 4 MB, the newest messages (before: 1,000 messages only; this limit stays, for all topics of a request together; if some are push topics, each kind has half of both limits and what the other leaves). 503 with `Retry-After: 30` if too much history is waiting to be read.
+- A refusal always comes as a status code before the response starts. `Content-Type` has `; charset=utf-8`, and there is an `X-Accel-Buffering: no` header.
+- A message sent from Delta Chat has `priority` 3 in the live stream, as it had in the history.
+- `GET /<topic>/auth` answers `{"success":true}` (was 404); the ntfy app asks it when a topic is added by hand and a user is set for the server.
+
+### Fixed
+- A message published between reading the history and joining the live stream was lost. The stream now listens first and leaves out what the history already had.
+- A client that reconnects with the last `id` it saw gets exactly what it missed, also when two messages were published at the same moment, the clock was set back or the database was restored from a backup.
+- The slot of a stream whose client is gone is free within 5 seconds (before: up to 15).
+- The topic page no longer shows a message twice after a reconnect, and it reconnects after the server closed the stream.
+
+### Added
+- UnifiedPush: discovery (`GET /<topic>?up=1`), pushes with `POST` or `PUT` (binary bodies included, unchanged, up to 4,096 bytes), stored up to 24 hours for phones that are offline. Only topics that a phone has subscribed to accept pushes. They are not sent to Delta Chat, not counted in the statistics, and need no `AUTH_TOKEN`; `UP_TOKEN` optionally limits who can receive.
+- Limits: pushes per sending address, per topic and in total; registered topics in total, per address and new per day; stored pushes per topic and in total; bytes waiting for a stream and of history being sent.
+- The limits share fairly, since anyone can use the bot. A full registry takes room from the address that holds the most, never from a connected phone. A sender gets at most a third of what is left of the total push rate, which counts accepted pushes only. A topic over a limit is left unregistered and still gets pushes while its phone is connected; the request with its other topics is served.
+- The database stores a keyed hash of the address each push topic was last requested from, not the address.
+- `/stats` shows the admin, in a private chat only, the number of registered push topics, open streams with push topics, pushes in the last 24 hours, refused ones and topics left unregistered. Counts only.
+
+### Load
+What runs how often, and over how many items:
+- Push: per request, checks in memory, then one database connection with one transaction, one JSON line for all streams of the topic, no RPC and nothing in the send queue. A refused push does not touch the database. At most 1,200 a minute.
+- Opening a stream or a poll (the ntfy app polls every subscription once an hour): one database connection and one query for all its topics, up to 150; one more connection only when a push topic is new.
+- Registering new push topics while the registry is full: one pass over its 2,000 entries per request in memory (about 0.4 ms for 150 new topics), in the same transaction. At most 200 new topics per address and day.
+- Idle stream: a check in memory every 5 seconds and a line every 45 seconds; no database, no RPC. Up to 500 streams.
+- Every 100th stored message: one more count (by index), and a deletion when more than 5,000 pushes are stored (about 6 ms).
+- Hourly, in the existing clean-up thread: one transaction that saves when connected topics were last seen (up to 2,000 rows) and removes expired ones. No new timer.
+- `/stats` from the admin in a private chat: one more query.
+- Measured with `tests/bench_publish.py` (generated data, fake RPC, Python 3.11 in the project's image, three runs each):
+
+| | 1.9.0 | 1.9.1 |
+| --- | --- | --- |
+| POST to a topic with 300 chats, first / later: database connections | 2 / 1 | 2 / 1 |
+| the same, later: CPU ms (median of 200 POSTs, six runs in turn) | 1.62-1.82 | 1.68-1.90 |
+| POST to a topic with 10 chats, later: CPU ms (the same way) | 0.62-0.76 | 0.63-0.69 |
+| 150 topics, 20,000 stored messages, reconnect with the last id (150 messages missed): requests and database connections | 150 | 1 |
+| the same: CPU ms | 131-139 | 1.9-3.8 |
+| Push of 4,096 bytes, 2,000 registered topics, 5,000 stored pushes: database connections, RPC, CPU ms | - | 1, 0, 1.5-2.7 |
+
+- `tests/test_load_gate.py` has ten new tests for these bounds (500 streams, 150 topics in one, 2,000 registered topics, 20,000 stored messages). They fail on 1.9.0.
+
+## 1.9.0
+
+### Deploy notes
+- Set `RESERVED_TOKEN` in `.env` and the same value as the Actions secret `NTFY_PUBLISH_TOKEN` to keep publishing release notes to `changelog` once it is reserved. Without `RESERVED_TOKEN`, `changelog` is not reserved.
+- `announcements` and `stats` are reserved from this version on: over HTTP they need a token, from Delta Chat only the admin posts to them.
+- The database gets the account of each subscription at the first start. Rolling back to 1.8.1 keeps working (a `/sub` repeated while rolled back can deliver twice until `/unsub`).
+- `./data` becomes mode 700 (owner uid 10001) when the container starts.
+- Optional: `PROXY_SECRET` (see README, "Behind a reverse proxy").
+
+### Changed
+- Reserved topics (`RESERVED_TOPICS`, `RESERVED_TOKEN`).
+- A subscription belongs to the chat of one account: `/sub`, `/unsub`, `/list`, `/last` and delivery use account and chat together. `/rmaccount` also forgets that account's subscriptions and channels.
+- New subscription caps: 300 chats per topic (`SUBSCRIBERS_MAX_PER_TOPIC`), 50 subscriptions made by one user (`SUBSCRIPTIONS_MAX_PER_USER`). Existing subscriptions stay and are not counted per user. The user is identified by their key fingerprint; if it cannot be read, `/sub` and topic links subscribe nothing and say why.
+- A publication to a topic with more chats than `OUTBOX_MAX_QUEUED` is accepted when nothing is waiting. Priority 4-5 notifications are limited by the urgent class cap, not by the total backlog. A publisher with nothing waiting can add a few notifications to a full backlog.
+- At most 20,000 notifications are kept over all topics (`HISTORY_MAX_TOTAL_ROWS`).
+- A quote reply is published only when the quoted message, if still stored, was sent by the bot.
+- `/url` accepts `http(s)` addresses only; the address is escaped on the web pages.
+- A `since` value that is not a number, message id or `<n>s|m|h` is ignored instead of failing the request.
+- Topic names no longer appear in the log when a chat subscribes by link.
+- `AUTH_TOKEN` documentation says what it covers (HTTP publishing only).
+- `update.sh` deploys a tag only if it is on `main` and drops local tags that GitHub does not have.
+- Every dependency is pinned with hashes (`requirements.in`, `requirements.txt`); GitHub Actions are pinned by commit, and only the release job can write to the repository.
+- Delta Chat core (`deltachat-rpc-server`) 2.73.0 (was 2.71.0). No code change for it.
+
+### Load
+- `/sub` and topic links: two more counting queries on the same database connection and one `get_contact_encryption_info` RPC per command.
+- History: every 100th stored notification counts the table and, above the cap, deletes the excess. No new timer.
+- Quote reply to a notification: one more `get_message` RPC.
+- First start only: with one account, no RPC and two transactions; with several, one chat lookup per chat subscribed before this version.
+- A first delivery to a chat now costs one chat lookup on its own account and no account-list call.
+- Measured with `tests/bench_publish.py` (1,000 generated subscriptions with their account stored, fake RPC, Python 3.12, three runs). A POST to a topic with 300 chats, in 1.8.1 and in 1.9.0: 2 database connections the first time and 1 after that, 300 chat lookups the first time, 300 sends, CPU 4.9-6.8 ms per POST in both. Account-list calls on the first POST: 1 in 1.8.1, none in 1.9.0. A history trim at 20,000 rows adds about 1 ms of CPU to every 100th stored notification.
+
 ## 1.8.1
 
 ### Changed
