@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.20.0
+
+No `.env` change is needed. Existing names and links keep working.
+
+### Added
+- **Held Names**: a name its owner unlinks or renames is kept for the same key for 30 days (`NAME_HOLD_DAYS`), at most 5 per key (`NAME_HOLDS_PER_KEY`). A name the admin takes from somebody else is free at once.
+- **`/names`** (admin, private chat) lists registered usernames, and `/unlink` takes several names at once.
+- **Global Limits**: 40 commands a minute for all senders together (`COMMAND_GLOBAL_RATE_LIMIT`) and 30 newly taken names an hour (`NEW_NAMES_PER_HOUR`); the admin is not counted, nor is taking back a name your key still holds. The log says when a global limit is reached.
+- **Unknown-Name Budget per Network**: after 100 unknown names in 10 minutes from one IPv4 /24 or IPv6 /48 (`NOT_FOUND_CLIENT_LIMIT`, `NOT_FOUND_CLIENT_WINDOW`), name lookups from it get 429 until the window has passed.
+- **Optional Settings**: `ADMIN_DC_FINGERPRINT` is now passed to the container, and `PROXY_SECRET` lets the bot accept forwarded client addresses only from a proxy that sends it.
+
+### Changed
+- **Delta Chat Core 2.73.0**: `deltachat-rpc-server` is pinned to 2.73.0 (was 2.71.0).
+- **Unlinking a Group Name**: when the member who registered it unlinks it, the invite link the bot issued for that group is withdrawn too, unless another name leads to the same group; the next `/link` issues a new one. The admin unlinking a name they did not register keeps the link.
+- **New Names** that read like a reserved or registered name are refused (`-` and `_`, `0`/`o`, `1`/`l`/`i`; trailing digits for reserved names). Existing names are not affected.
+- **Submitted Links** are stored with only the invite parameters, each once, and may be at most 1500 characters (`MAX_INVITE_LINK_LENGTH`).
+- **`set_admin.py --reset`** also turns `/initadmin` off until a new admin is set with `set_admin.py`; `--fingerprint` and `--email` can be given in the same call.
+- **Card Text in the README**: the Identicon and emoji badge are described as a memory aid; the fingerprint is what to compare.
+
+### Fixed
+- **Admin Names**: an admin `/link` no longer replaces the admin's other names, and the reply says which name was removed or changed hands.
+- **API Schema Pages** (`/docs`, `/redoc`, `/openapi.json`) are off, so those paths behave like any other name.
+- **QR Codes** are cached per link.
+- **Card Files** are written to a private directory that is new at each start.
+- **Release Workflow**: values are passed to scripts through the environment, the notification job runs without an extra container, and only the release job can write to the repository.
+- **Docker Context**: log, lock and backup files in the repository directory are left out of the image.
+
 ## 1.19.4
 
 ### Changed
