@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.3.8
+
+Nodes on 3.3.7 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed.
+
+### Changed
+- **Core pin raised from `deltachat-rpc-server` 2.71.0 to 2.73.0** (pin only; `deltachat2` 0.10.0 stays). Core 2.73 migrates the database (two columns added); a rollback to 2.71 works on the migrated directory. Back up the account directory first.
+- **Command limits.** All non-admin senders together may run 60 commands a minute (`COMMANDS_PER_MINUTE_TOTAL`), one person over all chats 40 (`COMMANDS_PER_SENDER_PER_MINUTE`; the limit of 30 per chat stays). People are told apart by key fingerprint, not contact. `/ping` is limited to 8 a minute per person, by key fingerprint, over all chats (`PINGS_PER_SENDER_PER_MINUTE`). Admins are exempt.
+- **Outgoing queue.** After two command replies or live edits, a waiting peer or telemetry message goes next, so a busy chat cannot hold votes back until they expire. Alerts still go first.
+- **Status app.** Realtime frames have a budget per app message; the bot answers with at most one state and one pong per 3 seconds. A state dated more than an hour ahead of the device no longer replaces or outlasts a current one.
+- **Targets.** Numeric spellings of an address (`2130706433`, `127.1`, `0x7f000001`) and IPv6 scope ids (`%…`) are refused.
+- **`/remove` and `/pause`** match a URL, host or name only where it is mentioned whole, not as a part of a longer one. A pause lasts at most 365 days, and the reply says when a duration was capped.
+- **Limits.** The admin is exempt from `MAX_MONITORS_TOTAL`.
+- **`/sync`** data in a message posted under someone else's name (bridges) is ignored. Page titles cannot spell protocol markers.
+- **QR images** are built once and limited to 60 requests a minute per client.
+- The admin is told which key was bound to a peer that was added by address.
+
+### Deployment
+- The database and the core directory are readable by the bot's user only (`umask 077`, `chmod`).
+- `docker-compose.yml`: `no-new-privileges`, unused capabilities dropped. `.git`, `.env.local` and logs are kept out of the image.
+- `update.sh` retries a release whose build failed, instead of reporting success on the next run: it compares with the last commit that was built (`.deployed_commit`). The first run after this update builds once more, from cache.
+- `update.sh` reads `.env.local` as data (`MONITOR_URL`, `UPDATE_REF`, `UPDATE_ALLOWED_SIGNERS`) instead of running it. With `UPDATE_ALLOWED_SIGNERS` set it deploys only signed releases.
+- CI actions and the notification image are pinned; workflow permissions are narrowed.
+
+### Added (off by default)
+- `BLOCKED_ADDRESSES`, `INITADMIN_REQUIRE_CODE`, `UPDATE_ALLOWED_SIGNERS`; `docker-compose.yml` now passes `ADMIN_DC_EMAIL` and `ADMIN_DC_FINGERPRINT` from `.env`.
+
+### Load
+No new timer and no change to the check loop beyond one pattern match per target URL (5.3 to 5.7 ms of CPU for 1,500 targets). Measured on a laptop, 200 chats with the status app, 1,500 monitors, before and after:
+- 100 `hello` frames for one app: 900 connections, 100 sends, 31 ms CPU to 0, 0, 0.5 ms (inside the 3-second gap after the first answer).
+- 100 `ping` frames: 400 connections, 100 sends, 9 ms to 0, 0, 0.4 ms.
+- 100 frames for unknown apps: 40,100 connections, 195 ms to 0, 0.8 ms. The map of app messages is one statement, read at most once per 2 to 10 seconds.
+- 50 sends with 1,916 jobs waiting: 0.1 to 0.4 ms of CPU; 0 to 16 of 16 waiting peer jobs sent.
+- A text match over 300 monitors of a chat: 1.7 to 1.8 ms.
+- Every non-admin command reads the sender's key once more for its budget (one core call), and `/ping` once more again.
+
 ## 3.3.7
 
 ### Changed
