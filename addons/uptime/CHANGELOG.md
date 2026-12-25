@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.3.9
+
+Nodes on 3.3.8 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed. Upgrading deletes nothing more than before.
+
+### Added
+- **Wide cleanup of hidden service messages, counting only until you turn it on.** The core reads its whole message table after every message, and hidden service rows (edit and delete requests, reactions, status update carriers, hidden commands) stayed there for 30 days. `/hiddentrim wide [off|dry|on]` (config key `hidden_trim_wide`) covers all hidden service messages older than a day, the bot's own and incoming ones. The default is `dry`: every ten minutes the log says how many it would delete (own, incoming, large carriers among them) next to the count of the existing rule, and nothing is deleted. `on` deletes them, irreversibly. The setting is separate from `/hiddentrim`, so a node that has `on` there does not delete more after the upgrade; `/hiddentrim off` stops both; `/hiddentrim dry` does not stop a wide rule that is `on`, and the reply says so.
+- Kept by the wide rule: visible messages; drafts, and messages being prepared, pending or still in the core's send queue (so an edit that has not left yet is not cancelled); messages not fully downloaded; webxdc apps; info and device messages; special chats; anything whose sent or received time is less than a day old; and every id the bot refers to (status apps, status lines, open incidents, peer channel apps, old status apps waiting to be retired). If the core's send queue table is not found, the wide rule does nothing. Nothing later reads a deleted row for the features the bot uses: the core applies edits, deletion requests, reactions and status updates when they arrive, the status app's updates are stored with the app itself, and peer state is in the bot's database.
+
+### Changed
+- **One shared TLS context** for the SMTP, IMAPS, certificate expiry and block checks (rebuilt once a day; a context that loaded no CA certificate is not kept). Before, every such check read the system CA store again, on the event loop. Certificate and host name verification are unchanged.
+- **Ping** tries the unprivileged ICMP datagram socket first and the raw socket (`aioping`) second, and remembers the method that got a reply. A series without any reply is tried with the other method too, unless it used the remembered one.
+
+### Fixed
+- `tools/loadbench`: the `scheduler_tick` and `startup` scenarios failed on a missing RPC stub. A test runs both now.
+
+### Load
+What runs: no new timer. The hidden trim stays one pass per 10 minutes on a worker thread: one read-only connection to the core database, one query over the message table for the wide rule (counts in `dry`, at most 500 ids in `on`; in `dry` the existing rule runs its own query as before), a fixed number of reads from the bot database, and in `on` at most 10 `delete_messages` calls of 50. Nothing is read, queried or called per row. `tests/test_release_339.py` runs it over 14,000 hidden rows and asserts these bounds.
+
+Measured in the project's image (Python 3.11, OpenSSL 3.5, Linux on a laptop VM), CPU before and after:
+- TLS context per SMTP, IMAPS, certificate or block check: 3.1 ms to under 0.001 ms.
+- Ping check (5 echoes, loopback): 6.8 to 2.6 ms alone, 3.3 to 0.8 ms with 4 at once, 1.4 to 0.35 ms with 20 at once.
+- Hidden trim pass over 38,750 messages (12,150 of them eligible for the wide rule): 5.6 ms before; 15.8 ms in the default `dry` (both rules), 5.5 ms with the wide rule `on` (not counting the deletions in the core). So about 10 ms of CPU more every 10 minutes until the wide rule is turned on.
+
 ## 3.3.8
 
 Nodes on 3.3.7 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed.
