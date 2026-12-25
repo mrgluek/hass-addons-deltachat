@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.36.0
+
+### Added
+- **X/Twitter post previews** through [FxEmbed](https://github.com/FxEmbed/FxEmbed). Links to posts on `x.com`, `twitter.com` (also `www.`/`mobile.`), `fxtwitter.com` and `fixupx.com` now show the author, text, photos, video thumbnail, poll results and quoted post, under the link that was sent. `/preview`, `/webxdc`, `/tldr` and `/ai` use the same post. Before, such a card held only the title "X".
+- **This sends post addresses to a third-party service** (by default `api.fxtwitter.com`, the post ID only), and pictures of several photos come from `mosaic.fxtwitter.com`. `FXEMBED_API_URL` points at another instance; empty, `off`, `false`, `0`, `no`, `none` or `disabled` turns it off and keeps the old behaviour.
+- Cost: one API request and one picture per previewed post (a second picture only if the collage fails), cached for 24 hours; `/preview` and `/webxdc` fetch up to 8 pictures. While the API is unreachable or answers 429 or 5xx nothing is cached, so each request asks again. No timers, no background requests.
+
+### Changed
+- Responses are read with a size limit on redirects too.
+- **Delta Chat Core 2.73.0**: `deltachat-rpc-server` is pinned to 2.73.0 (was 2.71.0). The bot calls none of the removed API methods. The account database is migrated on the first start (two added columns); going back to 2.71.0 works on the migrated database. Back up the account directory before updating.
+
 ## 2.35.0
 
 ### Changed
