@@ -1,5 +1,40 @@
 # Changelog
 
+## 3.3.11
+
+Nodes on 3.3.10 and this release work together in both directions; the wire format between bots and the database schema are unchanged, and no `.env` change is needed.
+
+### Fixed
+- **Node results are visible again in the status app of big chats.** A status update is at most 60,000 bytes, and every vote was sent with its node name and field names. With 91 monitors and 9 nodes the bot dropped partial outages, incidents, events, latencies, error texts and then the votes themselves, and the app showed "Node details omitted" and no nodes. Status apps of the new format (version 7) get each node name once per update and, per monitor, one status character per node, a latency number and the error text of votes that have one. The app shows the same lines as before; within one update all monitors now list their nodes in the same order (the order the names first appear).
+- **Status app (version 7): a vote no longer stays stale after live updates stop.** Deltas are applied to the state that the stored updates add up to, never to a live state. Before, a vote that changed while live updates were on and changed back before the next mail stayed wrong until the next full snapshot.
+- **Status app (version 7): a send that raised an error may still have gone out,** so the next update is then a full snapshot.
+- A status app instance that was replaced while someone opened it with live updates on no longer gets frames in a form it cannot read.
+
+### Changed
+- A new status app instance is version 7. **No app is re-posted at deploy:** instances at version 5 or 6 keep receiving the same payload as before, and a chat gets the new form and the app fixes when its app is next re-posted (after 7 days or 500 updates). Until then a big chat still shows no nodes.
+- **Deltas of version 7 leave out events, incidents and partial outages that did not change** since the previous update; the app keeps the ones it holds. Without this most of a delta was that unchanged journal data.
+- In the new format, when an update still does not fit: partial outages, incidents and events go first, then latencies and error texts, then monitor URLs (and names are cut to 80 characters), and node statuses last. Older instances keep the old order.
+- Realtime frames use the form of the app instance they go to. Deltas of a version 7 instance carry the node names of their own monitors, and the app expands them on receipt, so a node added or removed between two updates cannot shift the others.
+- Rollback to 3.3.10: it does not know version 7 and posts a new app in each such chat once.
+
+### Load
+What runs: nothing new on a timer. Per status update built, one pass over the votes already in memory, and per update sent to a version 7 app a hash of each of the three journal lists. No database connection, configuration read or RPC call per monitor or node. A joined realtime channel reads its app version once (and, for version 7, the chat's current app id once); a failed send to a version 7 app writes one configuration value.
+
+Measured with `python -m tools.loadbench.release3311` (stub RPC, development Mac, 100 updates, realistic names, some failing monitors, incidents with monitor names, partial outages, events), 3.3.10 form (version 6) to version 7. "Status" updates flip 1-3 monitors; "busy" ones also change 5 node votes, and every 4th adds an incident, a partial outage and an event:
+
+| | 91 monitors x 9 nodes | 200 x 10 |
+|---|---|---|
+| First snapshot | 15,182 B (no nodes, incidents, events or partial outages) to 26,668 B (nothing omitted) | 33,053 to 51,740 B, the same |
+| Median delta, status | 716 to 816 B | 721 to 852 B |
+| Median delta, busy | 718 to 2,722 B | 721 to 2,563 B |
+| Bytes per 100 updates, status | 143,694 to 212,113 | 233,258 to 340,313 |
+| Bytes per 100 updates, busy | 145,156 to 532,851 | 234,744 to 605,807 |
+| CPU per update, status | 23.6 to 5.9 ms | 53.9 to 12.7 ms |
+| CPU per update, busy | 24.7 to 6.2 ms | 55.2 to 18.7 ms |
+| CPU of encoding one snapshot | 1.11 to 0.41 ms | 2.65 to 0.96 ms |
+
+Members store more than before because the updates now carry what was cut: at 500 busy updates a day in the 91 x 9 chat about 2.7 MB a day per member, against 0.7 MB. CPU falls because the old form was trimmed step by step, encoding the whole state again after each step. With 200 x 10 and more than about one vote in ten down, a snapshot reaches the limit again and drops partial outages, then incidents and events, and keeps the votes.
+
 ## 3.3.10
 
 Nodes on 3.3.9 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed.
