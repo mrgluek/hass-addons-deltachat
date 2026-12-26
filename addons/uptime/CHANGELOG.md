@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.3.12
+
+Nodes on 3.3.11 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed.
+
+**Before rolling a node back below 3.3.12, `/remove` its `tls://` monitors.** An older version keeps them in its database but does not know that they are local-only: it would send them to peers as far as `/peershare` allows, list them on the status page and report them DOWN.
+
+### Added
+- **TLS check with a chosen server name:** `/add tls://example.org@192.0.2.1:443 [name]` (IPv6: `tls://example.org@[2001:db8::1]:443`). TCP to the address, TLS handshake with the name as SNI, certificate verified for that name. No DNS lookup, no HTTP request, no application data. The usual retries, alerts and certificate expiry warnings; checked every 15 minutes, the first time within a minute. `/ping` takes the same syntax. The address is validated like that of a TCP target. Older versions refuse the command as an invalid target.
+- **Such a monitor is local to the node.** Its address, server name and monitor name are not sent to peers (telemetry, votes, probe requests), sources, other bots (`/sync`) or third parties, whatever `/peershare` and `/alertmode` say, and nothing received from them can create one. This node alone decides UP or DOWN. The public status page omits it and its incidents, also after it is removed (its downtime history is then deleted); an incident shared with other monitors is shown with their state and times only. Logs mask the address and the name. The chat that added it sees it in messages and in its status app.
+
+### Changed
+- A monitor with a check interval over a minute gets its first check within a minute instead of waiting for its slot in the interval (for monitors with the default interval of 60 s nothing changes).
+
+### Load
+What runs: nothing new on a timer. Per `tls://` monitor one TCP connection and TLS handshake every 900 s (up to three, 30 s apart, when it fails) and one more per hour for the certificate expiry, inside the existing limit of 200 checks at once. No database connection, configuration read or core call is added per monitor; peers are sent nothing about these monitors. `tests/test_release_3312_tls.py` runs 1,000 of them through a telemetry pass, a check pass (at most 10 new database connections for all, no core call, no peer mail), the quorum selection, the status app state and the status page. Measured with 1,000 monitors on a development Mac: 1,000 handshakes against a local server 0.6 s of CPU; a telemetry pass with 8 peers 9 ms, 4 database connections, no mail.
+
 ## 3.3.11
 
 Nodes on 3.3.10 and this release work together in both directions; the wire format between bots and the database schema are unchanged, and no `.env` change is needed.
