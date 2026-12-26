@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.3.10
+
+Nodes on 3.3.9 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed.
+
+### Added
+- **TCP self-test.** On some hosts (a container VM with a userspace network stack) an outgoing connect succeeds at once to any address, so plain TCP port checks reported dead targets as UP. The node now connects to one address of each documentation range (192.0.2.1, 198.51.100.1, 203.0.113.1, port 443) and, at the same moment, to 1.1.1.1, 8.8.8.8 and 9.9.9.9; when two or more documentation addresses accept, it does not judge `host:port` targets: ⚪ in `/ping`, `skip` in votes, batch answers and peer telemetry (also for this node's own TCP monitors), one WARNING per change. It recovers by itself when none accepts and a public address does. A pass where no public address answers (no network, or not up yet) proves nothing: the verdict stays and the pass is repeated after 30 s. A refused or timed out connect to a documentation address is the normal case, so a firewall does not trigger it. HTTP(S), SMTP, IMAPS and certificate checks need a reply from the server and keep running; ping has its own self-test.
+- **While a node abstains, the peers decide its TCP monitors in quorum chats.** A monitor that a peer reports DOWN, or that is already in alert, is put to the vote with no result of this node. Two or more peer votes decide as usual; a single one can end an alert but starts none; without any the monitor keeps its state. Monitors in chats without quorum alerting, or with no peer that can check them, keep their last state and do **not** alert on this node.
+- **Host outage check:** where connects succeed to any address, a resolver must also answer a DNS query before the host counts as online. A network that answers port 53 itself (a router that redirects DNS) still satisfies it, as it satisfied the connect.
+- `TCP_RELIABLE=0` forces the abstain, `TCP_RELIABLE=1` checks TCP ports without the self-test.
+- `WEB_HOST`: the address the status page server listens on (default `0.0.0.0`, as before), for a native install that should listen on `127.0.0.1` only.
+
+### Fixed
+- `/add` and `/sync` no longer accept `https://example.org` and `https://example.org/` in one chat as two monitors: an HTTP(S) URL with an empty path and the same URL with `/` count as one target (same scheme, host, port and query). A trailing slash after a path (`/a` and `/a/`), `http` and `https`, and other target types stay as before. `/remove`, `/keyword`, `/pause` and `/resume` find a monitor by either form, also when the URL has a query. Stored URLs are not changed, and existing duplicates are not deleted: `/remove <id>` removes the extra one.
+- **Ping on macOS without Docker:** echoes carried identifier 0, with which concurrent checks can lose replies. The identifier is now random and never 0 (Linux replaces it anyway).
+- **Ping through the `ping` binary on macOS:** its `-W` takes milliseconds, so the fallback waited 2 ms for each reply instead of 2 s.
+- `/ping` of a target this node does not check for another reason than IPv6 or Yggdrasil (ping or TCP not reliable, no way to ping) no longer says "no IPv6 connectivity here".
+
+### Load
+What runs: no new timer. The TCP self-test is one pass of 6 connects for the whole node, started by a TCP port check or the host outage check at most once per 12 minutes (30 s after a pass that proved nothing), whatever the number of targets; callers wait for it only while there is no verdict (up to 3 s on a healthy host), later passes run in the background. No database, configuration or RPC call per target is added. While the node abstains, TCP targets are not connected to at all, and peers are asked only for monitors in alert or reported DOWN, at the usual revote steps. `tests/test_release_3310_tcp.py` runs 1,000 TCP targets twice and asserts 6 self-test connects in total, and 1,000 quiet monitors of an abstaining node with no database connection or peer request.
+
 ## 3.3.9
 
 Nodes on 3.3.8 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed. Upgrading deletes nothing more than before.
