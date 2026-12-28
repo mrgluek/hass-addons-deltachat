@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.1
+- Upstream update to version 2.0.1.
+
 ## 2.0.0
 
 The second part of UnifiedPush: subscriptions over WebSocket and a push gateway for Matrix.
