@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.4.0
+
+Nodes on 3.3.x and this release work together in both directions; the wire format between bots is unchanged, the database gets one new table (`history_gaps`), no new dependency and no `.env` change. An older version ignores the table. After a rollback and back, the next start takes over the pauses and removed chats as they are then (a resumed pause or a re-added chat is closed at that time). What cannot be known is drawn as up: a pause that began and ended on the older version, and the part before the return of one still running.
+
+### Added
+- **`/graph <id>`: a picture of a monitor's last 24 hours and 30 days** (one row per day, UTC), with a caption that gives the percentage, the number of outages and the downtime for both, partial outages over 30 days and why data is missing. `/graph` alone lists the chat's monitors. Same access as `/history`; a monitor of another chat and one that does not exist get the same answer. The picture names the monitor by number only. The caption has the name and no error text; a name that would show the address is left out, as for a monitor added without a name. Drawn with Pillow (already a dependency), about 30 KB. At most once a minute per monitor and 10 per 10 minutes per chat.
+- **Periods without data are recorded** (`history_gaps`, kept 90 days), so the graph does not draw them as up: the bot not running (at start, when the last check is more than 5 minutes old), the host without network for a minute or more (written when it comes back), pauses (`/pause`, ended early by `/resume` or a new pause) and chats the bot was removed from. A monitor that was not checked in between (checks skipped on a rate limit, without IPv6 or ICMP or an unreliable TCP stack, a host that slept) is recorded by the first result afterwards: one that comes more than 5 minutes after the one before (longer for a long check interval, the back-off of a monitor down for days, and peer-judged monitors). Shorter skips are not seen. Time before the monitor was added and checks that have not resumed yet are worked out when the picture is drawn. What was paused at the upgrade is recorded; earlier stops and pauses are not, and the caption says so while the picture reaches back that far.
+
+### Load
+What runs: nothing new on a timer and no new write per check or per pass. `/graph <id>` runs on request only, in one worker thread of its own: one database connection and 4 SELECTs however many events there are (on top of what every command does: command budget and sender check), no core call except the reply, no network call. The writes: one when the bot starts after a stop, one when the host network comes back, one or two statements inside the existing transaction of `/pause`, `/resume` and of a chat being removed or added back, one more `DELETE` in the daily cleanup, a few statements at start, and one `INSERT` when a monitor is checked again after it was not, inside the transaction that stores that result (at most one per monitor per 5 minutes; after a stop, one per monitor, once).
+
+Storing results, the only periodic path touched, 200 monitors on a development Mac, 3.3.12 code to 3.4.0:
+
+| 200 stored results | before | after |
+|---|---|---|
+| SELECT / UPDATE / INSERT / COMMIT | 200 / 1000 / 0 / 200 | 200 / 1000 / 0 / 200 |
+| CPU, median | 1.7-1.8 ms | 1.9 ms |
+
+A month of a monitor that is skipped and checked again every 6 minutes (7,200 rows) takes 43 ms to draw.
+
+There was no such command before. Measured after, with 200 monitors and 90 days of history (about 120,000 events) on a development Mac:
+
+| `/graph <id>` | 24 events | 1,537 events in 30 days |
+|---|---|---|
+| Database connections, SELECTs | 1, 4 | 1, 4 |
+| CPU per picture, median | 10 ms | 13 ms |
+| Picture | 26 KB | 32 KB |
+
+In a `python:3.11-slim` container on the same Mac the worst case takes 18 ms to draw; memory grew by 13 MiB with the first pictures and stayed there over 1,000. A production host was not measured. `tests/test_release_340.py` checks the connection and query count at 10 and at 1,500 events, that no query scans a history table, and that 200 monitors write nothing to `history_gaps` while checked normally and one row each, inside the same transactions, after an hour without results.
+
 ## 3.3.12
 
 Nodes on 3.3.11 and this release work together in both directions; the wire format and the database schema are unchanged, and no `.env` change is needed.
