@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.37.0
+
+### Changed
+- **A preview picture that is only the site's logo is drawn small** (220 px on a 640x260 canvas) instead of filling the bubble. Both must hold: the page names the same file as its icon (`<link rel="...icon...">`, size suffix aside), and the picture is a near-square flat graphic with a transparent or one-colour border. Everything else stays as it is, including logos that differ from the site icon. Cards already cached keep the old picture until they expire (24 hours).
+- Cost: the icon check reads the page that is fetched anyway; the pixel check runs once per downloaded icon picture on the cached copy of at most 800 px (about 20 ms CPU on a laptop). No extra request, database query or timer.
+
 ## 2.36.0
 
 ### Added
